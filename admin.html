@@ -25,7 +25,7 @@
     <!-- Access Gateway Protection -->
     <div id="loginScreen" class="login-box">
         <h2 style="color:#2c3e50; margin-top:0;">🔒 Admin Portal Login</h2>
-        <p style="color:#777; font-size:10pt;">Enter master authorization key to query database logs:</p>
+        <p style="color:#777; font-size:10pt;">Enter master authorization key to view orders:</p>
         <input type="password" id="adminPass" style="width:100%; padding:10px; margin-bottom:15px; border:1px solid #ccc; border-radius:4px;" placeholder="Password">
         <button onclick="verifyCredentials()" style="width:100%; padding:11px; background:#2c3e50; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer; font-size:11pt;">Verify Admin Identity</button>
     </div>
@@ -53,9 +53,7 @@
                         <th style="width: 22%;">Delivery Coordinate Mapping</th>
                     </tr>
                 </thead>
-                <tbody id="ordersTable">
-                    <tr><td colspan='5' style='text-align:center; color:#888; padding:30px;'>Querying global cloud storage logs...</td></tr>
-                </tbody>
+                <tbody id="ordersTable"></tbody>
             </table>
         </div>
     </div>
@@ -70,34 +68,21 @@
             } else { alert("Authentication Failure: Access Denied."); }
         }
 
-        async function loadIncomingOrders() {
+        function loadIncomingOrders() {
             const table = document.getElementById('ordersTable');
-            table.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; padding:30px;'>Syncing fresh telemetry data streams...</td></tr>";
-
-            let records = [];
-            try {
-                const response = await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
-                    headers: { "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2" }
-                });
-                if (response.ok) {
-                    const data = await response.json();
-                    records = data.record.orders || [];
-                }
-            } catch (e) {
-                // Read offline fallback data matrix if network drops
-                records = JSON.parse(localStorage.getItem('clearance_orders')) || [];
-            }
+            // Pull data directly from local storage database
+            let records = JSON.parse(localStorage.getItem('clearance_orders')) || [];
 
             document.getElementById('statCount').innerText = records.length;
             document.getElementById('statCash').innerText = "Rs. " + (records.length * 100);
 
             table.innerHTML = "";
             if(records.length === 0) {
-                table.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; padding:40px;'>No orders have been received yet from the storefront web link.</td></tr>";
+                table.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; padding:40px;'>No orders have been received yet. Place an order on index.html first!</td></tr>";
                 return;
             }
 
-            // Render chronological entries backwards so newest pop on top
+            // Render entry chains backwards so newest pop on top
             records.slice().reverse().forEach(ord => {
                 table.innerHTML += `
                     <tr>
@@ -110,22 +95,10 @@
             });
         }
 
-        async function purgeOrders() {
-            if(confirm("CRITICAL WARNING: Are you sure you want to permanently delete all order logs from the database cloud?")) {
-                try {
-                    await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
-                        method: "PUT",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2"
-                        },
-                        body: JSON.stringify({ orders: [] })
-                    });
-                    localStorage.removeItem('clearance_orders');
-                    loadIncomingOrders();
-                } catch(e) {
-                    alert("Sync error during purging.");
-                }
+        function purgeOrders() {
+            if(confirm("Are you sure you want to completely clear all order history rows?")) {
+                localStorage.removeItem('clearance_orders');
+                loadIncomingOrders();
             }
         }
     </script>
