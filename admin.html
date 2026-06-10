@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Merchant Admin Panel</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background-color: #f4f6f9; color: #333; }
+        .nav { background: #2c3e50; color: #fff; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center;}
+        .container { max-width: 1200px; margin: 30px auto; padding: 25px; background: white; border-radius: 8px; box-shadow:0 4px 12px rgba(0,0,0,0.05); }
+        .login-box { max-width: 360px; margin: 120px auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 11pt; }
+        th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; color: #555; font-weight: bold; }
+        tr:hover { background-color: #fcfcfc; }
+        .map-btn { background: #27ae60; color: white; padding: 6px 12px; text-decoration: none; border-radius: 4px; font-size: 10pt; font-weight: bold; display: inline-block; }
+        .map-btn:hover { background: #219653; }
+        .clear-btn { background: #e74c3c; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .refresh-btn { background: #3498db; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-right: 10px; }
+        .stat-card { background: #f8f9fa; padding: 15px 25px; border-radius: 6px; margin-bottom: 20px; display: inline-block; min-width: 180px; margin-right: 15px; text-align: center; font-weight: bold; border: 1px solid #eef; }
+    </style>
+</head>
+<body>
+
+    <!-- Access Gateway Protection -->
+    <div id="loginScreen" class="login-box">
+        <h2 style="color:#2c3e50; margin-top:0;">🔒 Admin Portal Login</h2>
+        <p style="color:#777; font-size:10pt;">Enter master authorization key to query database logs:</p>
+        <input type="password" id="adminPass" style="width:100%; padding:10px; margin-bottom:15px; border:1px solid #ccc; border-radius:4px;" placeholder="Password">
+        <button onclick="verifyCredentials()" style="width:100%; padding:11px; background:#2c3e50; color:white; border:none; border-radius:4px; font-weight:bold; cursor:pointer; font-size:11pt;">Verify Admin Identity</button>
+    </div>
+
+    <!-- Active Admin Live Dashboard Panel -->
+    <div id="adminContent" style="display: none;">
+        <div class="nav">
+            <h2 style="margin:0; font-size:16pt; font-weight:500;">🛒 Customer Clearance Order Desk</h2>
+            <div>
+                <button class="refresh-btn" onclick="loadIncomingOrders()">🔄 Refresh Orders</button>
+                <button class="clear-btn" onclick="purgeOrders()">Clear All Logs</button>
+            </div>
+        </div>
+        <div class="container">
+            <div class="stat-card" style="background:#e8f4fd; color:#2980b9; border-color:#d4e6f1;">Total Incoming Orders: <span id="statCount">0</span></div>
+            <div class="stat-card" style="background:#eafaf1; color:#27ae60; border-color:#d5f5e3;">Expected Cash Income: <span id="statCash">Rs. 0</span></div>
+            
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width: 18%;">Timestamp</th>
+                        <th style="width: 22%;">Product Chosen</th>
+                        <th style="width: 20%;">Customer Name</th>
+                        <th style="width: 18%;">Mobile Contact</th>
+                        <th style="width: 22%;">Delivery Coordinate Mapping</th>
+                    </tr>
+                </thead>
+                <tbody id="ordersTable">
+                    <tr><td colspan='5' style='text-align:center; color:#888; padding:30px;'>Querying global cloud storage logs...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        function verifyCredentials() {
+            const pass = document.getElementById('adminPass').value;
+            if (pass === "admin123") {
+                document.getElementById('loginScreen').style.display = "none";
+                document.getElementById('adminContent').style.display = "block";
+                loadIncomingOrders();
+            } else { alert("Authentication Failure: Access Denied."); }
+        }
+
+        async function loadIncomingOrders() {
+            const table = document.getElementById('ordersTable');
+            table.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; padding:30px;'>Syncing fresh telemetry data streams...</td></tr>";
+
+            let records = [];
+            try {
+                const response = await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
+                    headers: { "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2" }
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    records = data.record.orders || [];
+                }
+            } catch (e) {
+                // Read offline fallback data matrix if network drops
+                records = JSON.parse(localStorage.getItem('clearance_orders')) || [];
+            }
+
+            document.getElementById('statCount').innerText = records.length;
+            document.getElementById('statCash').innerText = "Rs. " + (records.length * 100);
+
+            table.innerHTML = "";
+            if(records.length === 0) {
+                table.innerHTML = "<tr><td colspan='5' style='text-align:center; color:#888; padding:40px;'>No orders have been received yet from the storefront web link.</td></tr>";
+                return;
+            }
+
+            // Render chronological entries backwards so newest pop on top
+            records.slice().reverse().forEach(ord => {
+                table.innerHTML += `
+                    <tr>
+                        <td style="color:#666;">${ord.date}</td>
+                        <td style="font-weight:bold; color:#2c3e50;">${ord.item}</td>
+                        <td>${ord.name}</td>
+                        <td><a href="tel:${ord.mobile}" style="color:#2980b9; font-weight:bold; text-decoration:none;">${ord.mobile}</a></td>
+                        <td><a href="${ord.location}" target="_blank" class="map-btn">View Map Location 🗺️</a></td>
+                    </tr>`;
+            });
+        }
+
+        async function purgeOrders() {
+            if(confirm("CRITICAL WARNING: Are you sure you want to permanently delete all order logs from the database cloud?")) {
+                try {
+                    await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
+                        method: "PUT",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2"
+                        },
+                        body: JSON.stringify({ orders: [] })
+                    });
+                    localStorage.removeItem('clearance_orders');
+                    loadIncomingOrders();
+                } catch(e) {
+                    alert("Sync error during purging.");
+                }
+            }
+        }
+    </script>
+</body>
+</html>
