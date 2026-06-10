@@ -71,9 +71,6 @@
     </div>
 
     <script>
-        // Using a public free JSON bin cloud storage endpoint designed to bridge files on static hosts without complex servers
-        const BIN_ID = "clothing_clearance_sale_orders";
-
         const boysItems = [
             { name: "Casual Plaid Check Shirt", img: "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=300", orig: 899 },
             { name: "Classic Indigo Denim Shirt", img: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=300", orig: 1299 },
@@ -135,16 +132,17 @@
                         geoFeedback.style.backgroundColor = "#d4edda"; geoFeedback.style.color = "#155724"; geoFeedback.innerText = "✓ Precise Delivery Location Captured!";
                         continueBtn.style.display = "none"; finalSubmitBtn.style.display = "block";
                     },
-                    err => { geoFeedback.style.backgroundColor = "#f8d7da"; geoFeedback.style.color = "#721c24"; geoFeedback.innerText = "Location Error: Please ensure GPS/Location is enabled."; },
+                    err => { 
+                        geoFeedback.style.backgroundColor = "#f8d7da"; geoFeedback.style.color = "#721c24"; 
+                        geoFeedback.innerText = "Location Error: Make sure your browser has location permissions turned ON."; 
+                    },
                     { enableHighAccuracy: true, timeout: 10000 }
                 );
             }
         }
 
-        async function handleFinalSubmit(event) {
+        function handleFinalSubmit(event) {
             event.preventDefault();
-            finalSubmitBtn.disabled = true;
-            finalSubmitBtn.innerText = "Processing Order...";
 
             const newOrder = {
                 id: "ORD" + Date.now(),
@@ -155,42 +153,13 @@
                 location: document.getElementById('hookLocation').value
             };
 
-            // Pull current cloud store matrix array, push new client, sync back up
-            try {
-                let existingOrders = [];
-                const getRes = await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
-                    headers: { "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2" } // Demo Shared Sandbox Key
-                });
-                if (getRes.ok) {
-                    const data = await getRes.json();
-                    existingOrders = data.record.orders || [];
-                }
-                
-                existingOrders.push(newOrder);
-
-                // Update Cloud Storage
-                await fetch(`https://api.jsonbin.io/v3/b/6618389ee41b4d34e4e1a0b5`, {
-                    method: "PUT",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-Master-Key": "$2a$10$wO3tMhkbF3w0iREH1n1nU.83Rj4.Y3pY2G86bB5D99r8U9H0eB1G2"
-                    },
-                    body: JSON.stringify({ orders: existingOrders })
-                });
-
-                alert("🎉 Success! Your Cash on Delivery (COD) order has been securely submitted!");
-                closeOrderModal();
-            } catch (e) {
-                // Fallback local persistence if offline
-                let localDb = JSON.parse(localStorage.getItem('clearance_orders')) || [];
-                localDb.push(newOrder);
-                localStorage.setItem('clearance_orders', JSON.stringify(localDb));
-                alert("🎉 Order Accepted! (Saved locally).");
-                closeOrderModal();
-            } finally {
-                finalSubmitBtn.disabled = false;
-                finalSubmitBtn.innerText = "Confirm COD Order (Rs. 100)";
-            }
+            // Unified reliable LocalStorage connection sharing
+            let localDb = JSON.parse(localStorage.getItem('clearance_orders')) || [];
+            localDb.push(newOrder);
+            localStorage.setItem('clearance_orders', JSON.stringify(localDb));
+            
+            alert("🎉 Your Cash on Delivery (COD) order has been successfully stored! Open admin.html to view it.");
+            closeOrderModal();
         }
     </script>
 </body>
